@@ -50,8 +50,10 @@ class Backbone(nn.Module):
 
         # Encoder
         if mode == 'rgbd':
-            self.conv1_rgb = conv_bn_relu(3, 48, kernel=3, stride=1, padding=1,
-                                          bn=False)
+            # Thesis adaptation: number of image channels from args (16 = 12 S2 + 4 S1).
+            # Default 3 keeps the original behaviour.
+            self.conv1_rgb = conv_bn_relu(getattr(args, 'rgb_channels', 3), 48,
+                                          kernel=3, stride=1, padding=1, bn=False)
             self.conv1_dep = conv_bn_relu(1, 16, kernel=3, stride=1, padding=1,
                                           bn=False)
             self.conv1 = conv_bn_relu(64, 64, kernel=3, stride=1, padding=1,
