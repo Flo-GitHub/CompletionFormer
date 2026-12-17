@@ -15,7 +15,7 @@ model_path = {
 
 
 def get_resnet18(pretrained=True):
-    net = torchvision.models.resnet18(pretrained=False)
+    net = torchvision.models.resnet18(weights=None)
     if pretrained:
         state_dict = torch.load(model_path['resnet18'])
         net.load_state_dict(state_dict)
@@ -24,7 +24,7 @@ def get_resnet18(pretrained=True):
 
 
 def get_resnet34(pretrained=True):
-    net = torchvision.models.resnet34(pretrained=False)
+    net = torchvision.models.resnet34(weights=None)
     if pretrained:
         state_dict = torch.load(model_path['resnet34'])
         net.load_state_dict(state_dict)
@@ -176,7 +176,7 @@ class PyramidVisionTransformer(nn.Module):
         self.depths = depths
         self.num_stages = num_stages
 
-        net = get_resnet34(pretrained=True)
+        net = get_resnet34(pretrained=False)
         setattr(self, "embed_layer1", net.layer1)
         setattr(self, "embed_layer2", net.layer2)
         del net
@@ -213,12 +213,12 @@ class PyramidVisionTransformer(nn.Module):
         self.init_weights(pretrained)
 
 def init_weights(self, pretrained=None):
-        # Thesis adaptation: plain PyTorch instead of mmcv.load_checkpoint
-        if isinstance(pretrained, str):
-            state = torch.load(pretrained, map_location='cpu')
-            state = state.get('state_dict', state)
-            self.load_state_dict(state, strict=False)
-            print("===pretrained weight loaded===")
+    # Thesis adaptation: plain PyTorch instead of mmcv.load_checkpoint
+    if isinstance(pretrained, str):
+        state = torch.load(pretrained, map_location='cpu')
+        state = state.get('state_dict', state)
+        self.load_state_dict(state, strict=False)
+        print("===pretrained weight loaded===")
 
     def _init_weights(self, m):
         if isinstance(m, nn.Linear):
