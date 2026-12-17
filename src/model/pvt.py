@@ -5,8 +5,6 @@ from functools import partial
 import torchvision
 
 from timm.models.layers import DropPath, to_2tuple, trunc_normal_
-from mmseg.utils import get_root_logger
-from mmcv.runner import load_checkpoint
 from .resnet_cbam import BasicBlock
 
 
@@ -214,10 +212,12 @@ class PyramidVisionTransformer(nn.Module):
         self.apply(self._init_weights)
         self.init_weights(pretrained)
 
-    def init_weights(self, pretrained=None):
+def init_weights(self, pretrained=None):
+        # Thesis adaptation: plain PyTorch instead of mmcv.load_checkpoint
         if isinstance(pretrained, str):
-            logger = get_root_logger()
-            load_checkpoint(self, pretrained, map_location='cpu', strict=False, logger=logger)
+            state = torch.load(pretrained, map_location='cpu')
+            state = state.get('state_dict', state)
+            self.load_state_dict(state, strict=False)
             print("===pretrained weight loaded===")
 
     def _init_weights(self, m):
