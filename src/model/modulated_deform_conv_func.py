@@ -1,56 +1,28 @@
-#!/usr/bin/env python
-from __future__ import absolute_import
-from __future__ import print_function
-from __future__ import division
+"""
+Modulated deformable convolution (DCNv2) used by NLSPN.
 
-import math
-import torch
-from torch import nn
-from torch.autograd import Function
+Thesis adaptation: the original file wrapped the compiled extension in
+src/model/deformconv (DCN.modulated_deform_conv_forward/backward), which
+does not build with current PyTorch. This version calls
+torchvision.ops.deform_conv2d, which implements the same operation with
+the same offset layout (per kernel position: dy, dx) and mask layout.
+The call signature used in nlspn_module.py is unchanged. im2col_step only
+controls memory use of the old CUDA kernel and has no effect on the result.
+"""
 from torch.nn.modules.utils import _pair
-from torch.autograd.function import once_differentiable
+from torchvision.ops import deform_conv2d
 
-import DCN
 
-class ModulatedDeformConvFunction(Function):
+class ModulatedDeformConvFunction:
     @staticmethod
-    def forward(ctx, input, offset, mask, weight, bias,
-                stride, padding, dilation, groups, deformable_groups, im2col_step):
-        ctx.stride = _pair(stride)
-        ctx.padding = _pair(padding)
-        ctx.dilation = _pair(dilation)
-        ctx.kernel_size = _pair(weight.shape[2:4])
-        ctx.groups = groups
-        ctx.deformable_groups = deformable_groups
-        ctx.im2col_step = im2col_step
-        output = DCN.modulated_deform_conv_forward(input, weight, bias,
-                                         offset, mask,
-                                         ctx.kernel_size[0], ctx.kernel_size[1],
-                                         ctx.stride[0], ctx.stride[1],
-                                         ctx.padding[0], ctx.padding[1],
-                                         ctx.dilation[0], ctx.dilation[1],
-                                         ctx.groups,
-                                         ctx.deformable_groups,
-                                         ctx.im2col_step)
-        ctx.save_for_backward(input, offset, mask, weight, bias)
-        return output
-
-    @staticmethod
-    @once_differentiable
-    def backward(ctx, grad_output):
-        input, offset, mask, weight, bias = ctx.saved_tensors
-        grad_input, grad_offset, grad_mask, grad_weight, grad_bias = \
-            DCN.modulated_deform_conv_backward(input, weight,
-                                     bias,
-                                     offset, mask,
-                                     grad_output,
-                                     ctx.kernel_size[0], ctx.kernel_size[1],
-                                     ctx.stride[0], ctx.stride[1],
-                                     ctx.padding[0], ctx.padding[1],
-                                     ctx.dilation[0], ctx.dilation[1],
-                                     ctx.groups,
-                                     ctx.deformable_groups,
-                                     ctx.im2col_step)
-
-        return grad_input, grad_offset, grad_mask, grad_weight, grad_bias,\
-            None, None, None, None, None, None
+    def apply(input, offset, mask, weight, bias, stride, padding, dilation,
+              groups, deformable_groups, im2col_step=None):
+        kh, kw = weight.shape[2:4]
+        # torchvision infers the group counts from the tensor shapes.
+        # Make sure they agree with what the caller passes.
+        assert input.shape[1] == weight.shape[1] * groups
+        assert offset.shape[1] == 2 * kh * kw * deformable_groups
+        assert mask.shape[1] == kh * kw * deformable_groups
+        return deform_conv2d(input, offset, weight, bias,
+                             stride=_pair(stride), padding=_pair(padding),
+                             dilation=_pair(dilation), mask=mask)
