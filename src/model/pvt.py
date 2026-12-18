@@ -212,13 +212,13 @@ class PyramidVisionTransformer(nn.Module):
         self.apply(self._init_weights)
         self.init_weights(pretrained)
 
-def init_weights(self, pretrained=None):
-    # Thesis adaptation: plain PyTorch instead of mmcv.load_checkpoint
-    if isinstance(pretrained, str):
-        state = torch.load(pretrained, map_location='cpu')
-        state = state.get('state_dict', state)
-        self.load_state_dict(state, strict=False)
-        print("===pretrained weight loaded===")
+    def init_weights(self, pretrained=None):
+        # Thesis adaptation: plain PyTorch instead of mmcv.load_checkpoint
+        if isinstance(pretrained, str):
+            state = torch.load(pretrained, map_location='cpu')
+            state = state.get('state_dict', state)
+            self.load_state_dict(state, strict=False)
+            print("===pretrained weight loaded===")
 
     def _init_weights(self, m):
         if isinstance(m, nn.Linear):
